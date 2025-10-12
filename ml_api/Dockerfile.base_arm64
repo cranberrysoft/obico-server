@@ -1,8 +1,8 @@
 # Jetson-specific since we don't have a use case on ARM oustide Jetson (maybe Mac? But who uses Mac for Obico server?)
 
-# This will not use cuDNN because no headers included
-# should be compatible with Jetpack 4xx
-FROM nvcr.io/nvidia/l4t-tensorrt:r8.0.1-runtime as darknet_builder_jetson
+# Updated for JetPack 6.2.1 with CUDA 12.6 and TensorRT 10.3
+# Compatible with JetPack 6.x (r36.x)
+FROM nvcr.io/nvidia/l4t-tensorrt:r10.3.0-runtime as darknet_builder_jetson
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt update && apt install -y ca-certificates build-essential gcc g++ cmake git
 WORKDIR /
@@ -26,19 +26,19 @@ RUN cd darknet \
   # && sed -i 's/CUDNN_HALF=1/CUDNN_HALF=0/' Makefile \
 
 # Output image will not have darknet compilation layers to make it smaller
-FROM nvcr.io/nvidia/l4t-tensorrt:r8.0.1-runtime as ml_api_base_jetson
+FROM nvcr.io/nvidia/l4t-tensorrt:r10.3.0-runtime as ml_api_base_jetson
 
 COPY --from=darknet_builder_jetson /darknet /darknet
 
 WORKDIR /
-RUN wget https://nvidia.box.com/shared/static/2sv2fv1wseihaw8ym0d4srz41dzljwxh.whl -O onnxruntime_gpu-1.11.0-cp38-none-any.whl
-RUN pip3 install onnxruntime_gpu-1.11.0-cp38-none-any.whl
+# Use ONNX Runtime compatible with JetPack 6.x and Python 3.10
+# Download ONNX Runtime GPU 1.18.0 for JetPack 6.x (CUDA 12.x)
+RUN wget https://nvidia.box.com/shared/static/48dtuob7meiw6ebgfsfqakc9vse62sg4.whl -O onnxruntime_gpu-1.18.0-cp310-cp310-linux_aarch64.whl
+RUN pip3 install onnxruntime_gpu-1.18.0-cp310-cp310-linux_aarch64.whl
 
-# Some hacks to make darknet see cuda libraries. May fail easily
-# this is only needed for Jetpack 4x and will not be needed for Jetpack 5
+# CUDA libraries path for JetPack 6.x
 ENV LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:/usr/local/cuda/targets/aarch64-linux/lib"
 # https://elinux.org/Jetson_Zoo#ONNX_Runtime
-# May be unsafe to use such files, Todo: recompile onnx runtime
 
 WORKDIR /app
 RUN apt update && apt install --no-install-recommends -y ca-certificates python3-pip wget
