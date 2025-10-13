@@ -4,10 +4,14 @@
 # Compatible with JetPack 6.x (r36.x)
 FROM nvcr.io/nvidia/l4t-tensorrt:r10.3.0-runtime as darknet_builder_jetson
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt update && apt install -y ca-certificates build-essential gcc g++ cmake git
+RUN apt update && apt install -y ca-certificates build-essential gcc g++ cmake git curl
 WORKDIR /
 # Lock darknet version for reproducibility
-RUN git clone https://github.com/AlexeyAB/darknet && cd darknet && git checkout 59c86222c5387bffd9108a21885f80e980ece234
+# Download specific commit as tarball (more reliable than git clone in Docker builds)
+RUN curl -L https://github.com/AlexeyAB/darknet/archive/59c86222c5387bffd9108a21885f80e980ece234.tar.gz -o darknet.tar.gz && \
+    tar -xzf darknet.tar.gz && \
+    mv darknet-59c86222c5387bffd9108a21885f80e980ece234 darknet && \
+    rm darknet.tar.gz
 ENV LIBRARY_PATH="${LIBRARY_PATH}:/usr/local/cuda/targets/aarch64-linux/lib:/usr/local/cuda/targets/aarch64-linux/lib/stubs"
 # compile CPU version
 RUN cd darknet \
