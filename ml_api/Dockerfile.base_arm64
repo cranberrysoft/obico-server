@@ -13,21 +13,17 @@ RUN tar -xzf darknet.tar.gz && \
     mv darknet-master darknet && \
     rm darknet.tar.gz
 ENV LIBRARY_PATH="${LIBRARY_PATH}:/usr/local/cuda/targets/aarch64-linux/lib:/usr/local/cuda/targets/aarch64-linux/lib/stubs"
-# compile CPU version
-RUN cd darknet \
-  && sed -i 's/LIBSO=0/LIBSO=1/' Makefile \
-  && make -j 4 && mv libdarknet.so libdarknet_cpu.so
-# compile GPU version
-RUN cd darknet \
-  && sed -i 's/GPU=0/GPU=1/' Makefile \
-  && sed -i 's/lcudart/lcudart_static -ldl -lrt/' Makefile \
-  && make -j 4 && mv libdarknet.so libdarknet_gpu.so
-
-  # these options do not work in 8.0.1 unfortunately
-  # && sed -i 's/CUDNN=0/CUDNN=1/' Makefile \
-  # && sed -i 's/CUDNN_HALF=0/CUDNN_HALF=1/' Makefile \
-  # && sed -i 's/CUDNN=1/CUDNN=0/' Makefile \
-  # && sed -i 's/CUDNN_HALF=1/CUDNN_HALF=0/' Makefile \
+# Build darknet using CMake (hank-ai/darknet uses modern build system)
+# Build CPU version
+RUN cd darknet && mkdir -p build-cpu && cd build-cpu \
+  && cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_CUDA=OFF -DBUILD_SHARED_LIBS=ON .. \
+  && make -j 4 \
+  && cp src/libdarknet.so /darknet/libdarknet_cpu.so
+# Build GPU version
+RUN cd darknet && mkdir -p build-gpu && cd build-gpu \
+  && cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_CUDA=ON -DBUILD_SHARED_LIBS=ON .. \
+  && make -j 4 \
+  && cp src/libdarknet.so /darknet/libdarknet_gpu.so
 
 # Output image will not have darknet compilation layers to make it smaller
 FROM nvcr.io/nvidia/l4t-tensorrt:r10.3.0-runtime as ml_api_base_jetson
