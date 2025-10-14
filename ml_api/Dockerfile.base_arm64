@@ -4,7 +4,12 @@
 # Compatible with JetPack 6.x (r36.x)
 FROM nvcr.io/nvidia/l4t-tensorrt:r10.3.0-runtime as darknet_builder_jetson
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt update && apt install -y ca-certificates build-essential gcc g++ cmake git curl
+RUN apt update && apt install -y ca-certificates build-essential gcc g++ git curl wget
+# Install CMake 3.24+ (required by hank-ai/darknet)
+RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.9/cmake-3.27.9-linux-aarch64.sh -O /tmp/cmake.sh && \
+    chmod +x /tmp/cmake.sh && \
+    /tmp/cmake.sh --skip-license --prefix=/usr/local && \
+    rm /tmp/cmake.sh
 WORKDIR /
 # Using hank-ai/darknet fork - modern version with CUDA 12 support
 # Copy pre-downloaded darknet tarball from build context
