@@ -7,9 +7,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt update && apt install -y ca-certificates build-essential gcc g++ cmake git curl
 WORKDIR /
 # Lock darknet version for reproducibility
-# Download specific commit as tarball (more reliable than git clone in Docker builds)
-RUN curl -L https://github.com/AlexeyAB/darknet/archive/59c86222c5387bffd9108a21885f80e980ece234.tar.gz -o darknet.tar.gz && \
-    tar -xzf darknet.tar.gz && \
+# Copy pre-downloaded darknet tarball from build context
+COPY darknet.tar.gz /darknet.tar.gz
+RUN tar -xzf darknet.tar.gz && \
     mv darknet-59c86222c5387bffd9108a21885f80e980ece234 darknet && \
     rm darknet.tar.gz
 ENV LIBRARY_PATH="${LIBRARY_PATH}:/usr/local/cuda/targets/aarch64-linux/lib:/usr/local/cuda/targets/aarch64-linux/lib/stubs"
