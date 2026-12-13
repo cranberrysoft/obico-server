@@ -6,7 +6,12 @@ FROM nvcr.io/nvidia/l4t-tensorrt:r10.3.0-runtime as darknet_builder_jetson
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt update && apt install -y ca-certificates build-essential gcc g++ git curl wget
 # Install CMake 3.24+ (required by hank-ai/darknet)
-RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.9/cmake-3.27.9-linux-aarch64.sh -O /tmp/cmake.sh && \
+# Bounded timeouts + retries: a stalled download otherwise hangs for wget's 15-minute default
+# and fails the whole build. The checksum is Kitware's published SHA-256 for this file.
+ARG CMAKE_SHA256=f6628eee0dc3ca849e662bdfe9b7ca52324ad41e2acd87462e0d782fba5cc5d9
+RUN curl -fL --connect-timeout 30 --max-time 600 --retry 5 --retry-all-errors --retry-delay 10 \
+      https://github.com/Kitware/CMake/releases/download/v3.27.9/cmake-3.27.9-linux-aarch64.sh -o /tmp/cmake.sh && \
+    echo "${CMAKE_SHA256}  /tmp/cmake.sh" | sha256sum -c - && \
     chmod +x /tmp/cmake.sh && \
     /tmp/cmake.sh --skip-license --prefix=/usr/local && \
     rm /tmp/cmake.sh
@@ -38,7 +43,8 @@ COPY --from=darknet_builder_jetson /darknet /darknet
 WORKDIR /
 # Use ONNX Runtime compatible with JetPack 6.x and Python 3.10
 # Download ONNX Runtime GPU 1.18.0 for JetPack 6.x (CUDA 12.x)
-RUN wget https://nvidia.box.com/shared/static/48dtuob7meiw6ebgfsfqakc9vse62sg4.whl -O onnxruntime_gpu-1.18.0-cp310-cp310-linux_aarch64.whl
+RUN wget --tries=5 --timeout=60 --waitretry=10 --retry-connrefused \
+      https://nvidia.box.com/shared/static/48dtuob7meiw6ebgfsfqakc9vse62sg4.whl -O onnxruntime_gpu-1.18.0-cp310-cp310-linux_aarch64.whl
 RUN pip3 install onnxruntime_gpu-1.18.0-cp310-cp310-linux_aarch64.whl
 
 # CUDA libraries path for JetPack 6.x
